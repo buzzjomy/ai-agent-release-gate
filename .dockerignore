@@ -1,0 +1,11 @@
+.git/
+.venv/
+.env
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.deepeval/
+reports/
+**/__pycache__/
+*.py[cod]
+.DS_Store

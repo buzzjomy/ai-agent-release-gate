@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.deepeval/
+reports/
+
+# Environment & Secrets
+.env
+*.pem
+*.key
+
+# IDE & OS
+.DS_Store
+.idea/
+.vscode/

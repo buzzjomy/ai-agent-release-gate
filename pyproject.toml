@@ -1,0 +1,65 @@
+[build-system]
+requires = ["setuptools>=69.0.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-agent-release-gate"
+version = "0.1.0"
+description = "Reference architecture for deterministic CI/CD release gating, automated LLM evaluation pipelines, and tail-latency chaos resilience."
+readme = "readme.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.9.0",
+    "pydantic-settings>=2.6.0",
+    "httpx>=0.27.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-recording>=0.13.2",
+    "vcrpy>=6.0.2",
+    "deepeval>=1.5.0",
+    "locust>=2.32.0",
+    "ruff>=0.7.0",
+    "mypy>=1.13.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+app = ["policies/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra"
+markers = [
+    "unit: Offline unit tests for schemas, resilience, and agent logic.",
+    "deterministic: Layer 1 offline VCR cassette replay tests.",
+    "evals: Layer 2 DeepEval RAG and tool accuracy evaluation gates.",
+    "chaos: Layer 3 chaos config, mock upstream, and concurrent fallback drills.",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unused_ignores = true
+disallow_untyped_defs = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["vcr", "vcr.*", "deepeval", "deepeval.*", "locust", "locust.*", "yaml"]
+ignore_missing_imports = true

@@ -1,0 +1,33 @@
+{
+  "proxy": {
+    "name": "llm_upstream",
+    "listen": "0.0.0.0:8474",
+    "upstream": "mock-llm:9000",
+    "enabled": true
+  },
+  "toxics": [
+    {
+      "name": "upstream_25s_stall",
+      "type": "latency",
+      "stream": "downstream",
+      "toxicity": 0.6,
+      "attributes": {
+        "latency": 25000,
+        "jitter": 2000
+      }
+    },
+    {
+      "name": "packet_drop_limit",
+      "type": "limit_data",
+      "stream": "downstream",
+      "toxicity": 0.15,
+      "attributes": {
+        "bytes": 64
+      }
+    }
+  ],
+  "mock_upstream": {
+    "http_429_rate": 0.35,
+    "retry_after_seconds": 1.0
+  }
+}

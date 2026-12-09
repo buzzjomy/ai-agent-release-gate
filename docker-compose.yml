@@ -1,0 +1,90 @@
+services:
+  mock-llm:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["uvicorn", "tests.chaos.mock_upstream:app", "--host", "0.0.0.0", "--port", "9000"]
+    environment:
+      MOCK_HTTP_429_RATE: "${MOCK_HTTP_429_RATE:-0.0}"
+      MOCK_RETRY_AFTER_SECONDS: "${MOCK_RETRY_AFTER_SECONDS:-1.0}"
+    ports:
+      - "9000:9000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.9.0
+    command: ["-host=0.0.0.0", "-port=8475"]
+    depends_on:
+      mock-llm:
+        condition: service_healthy
+    ports:
+      - "8474:8474"
+      - "8475:8475"
+    healthcheck:
+      test: ["CMD", "/toxiproxy-cli", "-h", "http://127.0.0.1:8475", "list"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      toxiproxy:
+        condition: service_healthy
+    environment:
+      # Route all upstream LLM traffic through Toxiproxy via Docker internal DNS.
+      UPSTREAM_LLM_BASE_URL: "http://toxiproxy:8474"
+      OPENAI_API_KEY: "${CHAOS_MOCK_API_KEY:-sk-chaos-mock-upstream}"
+      LLM_MODEL: "${LLM_MODEL:-gpt-4o-mini}"
+      RESILIENCE_MAX_RETRIES: "2"
+      RESILIENCE_TIMEOUT_SECONDS: "2.5"
+      RESILIENCE_TOTAL_TIMEOUT_SECONDS: "6.0"
+      RESILIENCE_FAILURE_THRESHOLD: "3"
+      RESILIENCE_RECOVERY_TIMEOUT_SECONDS: "5.0"
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    ports:
+      - "6333:6333"
+    profiles: ["vector", "full"]
+
+  langfuse-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: "${LANGFUSE_DB_USER:-langfuse}"
+      POSTGRES_PASSWORD: "${LANGFUSE_DB_PASSWORD:-langfuse-local-dev}"
+      POSTGRES_DB: "${LANGFUSE_DB_NAME:-langfuse}"
+    profiles: ["observability", "full"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langfuse"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  langfuse:
+    image: langfuse/langfuse:2
+    depends_on:
+      langfuse-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgresql://${LANGFUSE_DB_USER:-langfuse}:${LANGFUSE_DB_PASSWORD:-langfuse-local-dev}@langfuse-db:5432/${LANGFUSE_DB_NAME:-langfuse}"
+      NEXTAUTH_SECRET: "${LANGFUSE_NEXTAUTH_SECRET:-local-dev-nextauth-secret}"
+      SALT: "${LANGFUSE_SALT:-local-dev-salt}"
+      NEXTAUTH_URL: "http://localhost:3000"
+      TELEMETRY_ENABLED: "false"
+    ports:
+      - "3000:3000"
+    profiles: ["observability", "full"]
