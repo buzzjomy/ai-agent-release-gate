@@ -51,6 +51,8 @@ Every pull request must clear automated quality, latency, and cost assertions be
 
 ## Quickstart (Local Environment)
 
+> For a complete walkthrough of the System Under Test, test harness internals, report inspection, and troubleshooting, see the **[User Guide](docs/USER_GUIDE.md)**.
+
 ### 1. Prerequisites
 - Python `3.11+` (via `uv` or `venv`)
 - Docker & Docker Compose
